@@ -52,8 +52,6 @@ CREATE TABLE IF NOT EXISTS episodes (
 CREATE TABLE IF NOT EXISTS reviews (
     review_id INTEGER PRIMARY KEY AUTOINCREMENT,
     title_id INTEGER REFERENCES titles(title_id) ON DELETE CASCADE,
-Streamy App – Project Guide
-Page 17 of 57
     author TEXT,
     rating_stars INTEGER CHECK (rating_stars BETWEEN 1 AND 5),
     review_text TEXT
@@ -169,10 +167,10 @@ def add_review(title_id, rating, text, author="viewer"):
     with connect() as conn:
         conn.execute("INSERT INTO reviews (title_id, author, rating_stars, review_text) VALUES (?, ?, ?, ?)",(title_id, author, rating, text))
         
-        if __name__ == "__main__":
-            init_db()
-            for t in get_titles():
-                print(f"{t.title_id:>2}. {t.name:<26} {t.summary():<45} avg {t.average_rating()}")
+if __name__ == "__main__":
+                init_db()
+                for t in get_titles():
+                    print(f"{t.title_id:>2}. {t.name:<26} {t.summary():<45} avg {t.average_rating()}")
                 print("Login viewer/streamy123 ->", check_login("viewer", "streamy123"))
                 print("Login viewer/wrong      ->", check_login("viewer", "wrong"))
-        
+                    

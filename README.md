@@ -9,7 +9,7 @@
 
 ## Project Overview
 Streamy is a **desktop application** built with Python that turns the Streamy architecture
-designed in Labs 1–9 into working software: viewer login, a catalog of films and TV shows,
+designed in Labs into working software: viewer login, a catalog of films and TV shows,
 reviews and trailer playback. It runs offline on the computer, without a web browser or a server.
 
 ## Application Architecture
