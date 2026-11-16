@@ -15,7 +15,7 @@ def app_folder():
         return os.path.dirname(sys.executable)
     return os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(app_folder(), "streamy.db")
-SCHEMA = """
+SCHEMA = """ 
 CREATE TABLE IF NOT EXISTS users (
     user_id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT UNIQUE NOT NULL,
@@ -52,8 +52,6 @@ CREATE TABLE IF NOT EXISTS episodes (
 CREATE TABLE IF NOT EXISTS reviews (
     review_id INTEGER PRIMARY KEY AUTOINCREMENT,
     title_id INTEGER REFERENCES titles(title_id) ON DELETE CASCADE,
-Streamy App – Project Guide
-Page 17 of 57
     author TEXT,
     rating_stars INTEGER CHECK (rating_stars BETWEEN 1 AND 5),
     review_text TEXT
@@ -61,8 +59,7 @@ Page 17 of 57
 """
 DEMO_TITLES = [
     # (name, kind, year, genre, duration, seasons, reviews)
-    ("Inception", "film", 2010, "Sci-Fi", 148, 0,
-     [(5, "Mind-blowing plot, I watched it twice."), (4, "Great visuals, a bit long in the middle.")]),
+    ("Inception", "film", 2010, "Sci-Fi", 148, 0, [(5, "Mind-blowing plot, I watched it twice."), (4, "Great visuals, a bit long in the middle.")]),
     ("Interstellar", "film", 2014, "Sci-Fi", 169, 0, [(5, "The soundtrack is incredible.")]),
     ("The Grand Budapest Hotel", "film", 2014, "Comedy", 99, 0, [(4, "Funny and beautiful.")]),
     ("Parasite", "film", 2019, "Thriller", 132, 0, [(5, "A masterpiece.")]),
