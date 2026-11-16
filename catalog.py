@@ -1,0 +1,224 @@
+"""Main window: Disney+-style catalog with details, reviews and trailer playback."""
+import os
+import subprocess
+import sys
+import tkinter as tk
+from tkinter import messagebox, ttk
+import database
+from dialogs import AddTitleDialog
+from models import TVShow
+from theme import (BG, BLUE, CARD, GOLD, MUTED, PANEL, TEXT, draw_gradient, font, poster_colors, stars)
+POSTER_W, POSTER_H, COLUMNS = 150, 210, 5
+
+class CatalogWindow(tk.Frame):
+     
+    def __init__(self, master, username):
+
+            super().__init__(master, bg=BG)
+            self.username = username
+            self.titles = []
+            self.selected = None
+            self.filter = "HOME"
+            self._build_navbar()
+            body = tk.Frame(self, bg=BG)
+            body.pack(fill="both", expand=True, padx=28, pady=(6, 18))
+            self._build_grid(body)
+            self.details = tk.Frame(body, bg=PANEL, width=340)
+            self.details.pack(side="right", fill="y", padx=(18, 0))
+            self.details.pack_propagate(False)
+            self.refresh()
+
+    # ---------- Layout ----------
+    def _build_navbar(self):
+
+        nav = tk.Frame(self, bg=BG)
+        nav.pack(fill="x", padx=28, pady=(14, 8))
+        tk.Label(nav, text="streamy", bg=BG, fg=TEXT, font=font(22, "bold", "italic")).pack(side="left")
+        tk.Label(nav, text="+", bg=BG, fg=BLUE, font=font(22, "bold")).pack(side="left", padx=(0, 26))
+        self.nav_labels = {}
+        for item in ("HOME", "FILMS", "TV SHOWS"):
+            label = tk.Label(nav, text=item, bg=BG, fg=MUTED, font=font(10, "bold"), cursor="hand2")
+            label.pack(side="left", padx=12)
+            label.bind("<Button-1>", lambda e, i=item: self.set_filter(i))
+            self.nav_labels[item] = label
+        tk.Button(nav, text="+  ADD TITLE", command=self.open_add_dialog, bg=BLUE, fg=TEXT, activebackground="#0483ee", activeforeground=TEXT, relief="flat", font=font(10, "bold"), padx=16, pady=6, cursor="hand2").pack(side="right")
+        self.search_var = tk.StringVar()
+        self.search_var.trace_add("write", lambda *args: self.show_posters())
+        search = ttk.Entry(nav, textvariable=self.search_var, style="Dark.TEntry", width=24)
+        search.pack(side="right", padx=14)
+        tk.Label(nav, text="Search", bg=BG, fg=MUTED, font=font(9)).pack(side="right")
+
+    def _build_grid(self, parent):
+
+        """Scrollable area that holds the posters."""
+        wrapper = tk.Frame(parent, bg=BG)
+        wrapper.pack(side="left", fill="both", expand=True)
+        self.canvas = tk.Canvas(wrapper, bg=BG, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(wrapper, orient="vertical", command=self.canvas.yview, style="Dark.Vertical.TScrollbar")
+        self.grid_frame = tk.Frame(self.canvas, bg=BG)
+        self.grid_frame.bind("<Configure>", lambda e: 
+self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.create_window((0, 0), window=self.grid_frame, anchor="nw")
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.canvas.bind_all("<Button-4>", lambda e: 
+self.canvas.yview_scroll(-1, "units"))
+        self.canvas.bind_all("<Button-5>", lambda e: 
+self.canvas.yview_scroll(1, "units"))
+        
+    def _on_mousewheel(self, event):
+
+        step = -1 if event.delta > 0 else 1
+        self.canvas.yview_scroll(step, "units")
+
+    # ---------- Data ----------
+    def refresh(self, keep_id=None):
+
+        """Reload titles from the database and redraw everything."""
+        self.titles = database.get_titles()
+        keep_id = keep_id if keep_id is not None else (self.selected.title_id if self.selected else None)
+        self.selected = next((t for t in self.titles if t.title_id == keep_id), None)
+        if self.selected is None and self.titles:
+            self.selected = self.titles[0]
+        self.show_posters()
+        self.show_details()
+
+    def set_filter(self, name):
+        self.filter = name
+        self.show_posters()
+
+    def visible_titles(self, kind):
+         
+        text = self.search_var.get().strip().lower()
+        return [t for t in self.titles if t.kind == kind and text in t.name.lower()]
+    
+    # ---------- Posters ----------
+    def show_posters(self):
+        for label_name, label in self.nav_labels.items():
+            label.config(fg=TEXT if label_name == self.filter else MUTED)
+        for widget in self.grid_frame.winfo_children():
+            widget.destroy()
+        sections = []
+        if self.filter in ("HOME", "FILMS"):
+            sections.append(("Films", self.visible_titles("film")))
+        if self.filter in ("HOME", "TV SHOWS"):
+            sections.append(("TV Shows", self.visible_titles("tv show")))
+        row = 0
+        for heading, items in sections:
+            tk.Label(self.grid_frame, text=heading, bg=BG, fg=TEXT, font=font(14, "bold")).grid(row=row, column=0, columnspan=COLUMNS, sticky="w", pady=(4, 8))
+            row += 1
+            if not items:
+                tk.Label(self.grid_frame, text="No title found.", bg=BG, fg=MUTED, font=font(10)).grid(row=row, column=0, columnspan=COLUMNS, sticky="w", pady=(0, 16))
+                row += 1
+            for i, title in enumerate(items):
+                self._poster(title).grid(row=row + i // COLUMNS, column=i % COLUMNS, padx=(0, 12), pady=(0, 14))
+            row += (len(items) + COLUMNS - 1) // COLUMNS
+        self.canvas.yview_moveto(0)
+
+    def _poster(self, title):
+
+        is_selected = self.selected is not None and title.title_id == self.selected.title_id
+        c = tk.Canvas(self.grid_frame, width=POSTER_W, height=POSTER_H, bg=BG, highlightthickness=3, highlightbackground=TEXT if is_selected else BG, cursor="hand2")
+        draw_gradient(c, POSTER_W, POSTER_H, *poster_colors(title.title_id))
+        c.create_text(12, POSTER_H - 36, text=title.name, fill=TEXT, font=font(12, "bold"), anchor="sw", width=POSTER_W - 20)
+        c.create_text(12, POSTER_H - 22, text=f"{title.release_year} • {title.genre}", fill=MUTED, font=font(8), anchor="w")
+        if title.reviews:
+            c.create_text(POSTER_W - 10, 14, text=stars(title.average_rating()), fill=GOLD, font=font(8), anchor="ne")
+        c.bind("<Button-1>", lambda e, t=title: self.select(t))
+        return c
+    
+    def select(self, title):
+
+        self.selected = title
+        self.show_posters()
+        self.show_details()
+    # ---------- Details panel ----------
+    def show_details(self):
+        
+        for widget in self.details.winfo_children():
+            widget.destroy()
+        t = self.selected
+        
+        if t is None:
+            tk.Label(self.details, text="No title yet.\nClick + ADD TITLE.", bg=PANEL, fg=MUTED, font=font(11)).pack(expand=True)
+            return
+        hero = tk.Canvas(self.details, width=340, height=150, highlightthickness=0, bg=PANEL)
+        hero.pack()
+        draw_gradient(hero, 340, 150, poster_colors(t.title_id)[0], PANEL)
+        hero.create_text(20, 66, text=t.name, fill=TEXT, font=font(19, "bold"), anchor="w", width=300)
+        hero.create_text(20, 112, text=t.summary(), fill=MUTED, font=font(8, "bold"), anchor="w")
+        rating = f"{stars(t.average_rating())}   {t.average_rating()} / 5" if t.reviews else "No rating yet"
+        tk.Label(self.details, text=rating, bg=PANEL, fg=GOLD, font=font(11)).pack(anchor="w", padx=20, pady=(4, 2))
+        
+        if isinstance(t, TVShow):
+            tk.Label(self.details, text=f"{len(t.seasons)} seasons  •  {t.episode_count()} episodes", bg=PANEL, fg=MUTED, font=font(9)).pack(anchor="w", padx=20)
+        buttons = tk.Frame(self.details, bg=PANEL)
+        buttons.pack(fill="x", padx=20, pady=(10, 0))
+        tk.Button(buttons, text="▶  PLAY", command=self.play_trailer, bg=TEXT, fg=BG, relief="flat", font=font(9, "bold"), padx=16, pady=5, cursor="hand2").pack(side="left")
+        tk.Button(buttons, text="DELETE", command=self.delete_selected, bg=PANEL, fg=TEXT, activebackground=CARD, relief="solid", bd=1, font=font(9, "bold"), padx=12, pady=4, cursor="hand2").pack(side="left", padx=8)
+        # Add a review
+        tk.Label(self.details, text="ADD A REVIEW", bg=PANEL, fg=MUTED, font=font(8, "bold") ).pack(anchor="w", padx=20, pady=(18, 4))
+        form = tk.Frame(self.details, bg=PANEL)
+        form.pack(fill="x", padx=20)
+        self.rating_box = ttk.Combobox(form, values=["5", "4", "3", "2", "1"], width=3, state="readonly", style="Dark.TCombobox")
+        self.rating_box.set("5")
+        self.rating_box.pack(side="left")
+        tk.Button(form, text="POST", command=self.post_review, bg=BLUE, fg=TEXT, relief="flat", font=font(9, "bold"), padx=10, pady=4, cursor="hand2").pack(side="right")
+        self.review_entry = ttk.Entry(form, style="Dark.TEntry", width=10)
+        self.review_entry.pack(side="left", fill="x", expand=True, padx=6)
+        self.review_entry.bind("<Return>", lambda e: self.post_review())
+        # Review list (latest first)
+        tk.Label(self.details, text=f"REVIEWS ({len(t.reviews)})", bg=PANEL, fg=MUTED, font=font(8, "bold")).pack(anchor="w", padx=20, pady=(16, 4))
+        
+        for review in t.reviews[:4]:
+            card = tk.Frame(self.details, bg=CARD)
+            card.pack(fill="x", padx=20, pady=3)
+            tk.Label(card, text=f"{review.stars()}   {review.author}", bg=CARD, fg=GOLD, font=font(8) ).pack(anchor="w", padx=10, pady=(6, 0))
+            tk.Label(card, text=review.text, bg=CARD, fg=TEXT, font=font(9), wraplength=270, justify="left" ).pack(anchor="w", padx=10, pady=(1, 6))
+
+    # ---------- Actions ----------
+    def open_add_dialog(self):
+        AddTitleDialog(self.winfo_toplevel(), on_saved=self.after_add)
+
+    def after_add(self):
+        titles = database.get_titles()
+        self.refresh(keep_id=titles[-1].title_id if titles else None)
+
+    def delete_selected(self):
+        t = self.selected
+
+        if t and messagebox.askyesno("Delete title", f"Delete \"{t.name}\" and all its reviews?", parent=self.winfo_toplevel()):
+            database.delete_title(t.title_id)
+            self.selected = None
+            self.refresh()
+
+    def post_review(self):
+        text = self.review_entry.get().strip()
+
+        if not text:
+            messagebox.showwarning("Empty review", "Please write something first.", parent=self.winfo_toplevel())
+            return
+        database.add_review(self.selected.title_id, int(self.rating_box.get()), text, self.username)
+        self.refresh(keep_id=self.selected.title_id)
+
+    def play_trailer(self):
+
+        """Open the trailer with the computer's default video player."""
+        path = self.selected.trailer
+
+        if path and not os.path.isabs(path):
+            path = os.path.join(database.app_folder(), path)
+
+        if not path or not os.path.exists(path):
+            messagebox.showinfo("No trailer", "No trailer video found for this title.\n""Put a file named trailer.mp4 in the videos folder.", parent=self.winfo_toplevel())
+            return
+        
+        if sys.platform == "win32":
+            os.startfile(path)
+            
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
