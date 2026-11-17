@@ -1,38 +1,30 @@
-# Streamy Desktop Application
-
-## Software Technology Course Project
-*   **Student Identity:** Bourrel Elisa
-*   **Neptun System Code:** BU8FQ5
-*   **Course Section Reference:** GEIAL314-B2a
-
----
-
-## Project Overview
-Streamy is a **desktop application** built with Python that turns the Streamy architecture
-designed in Labs 1–9 into working software: viewer login, a catalog of films and TV shows,
-reviews and trailer playback. It runs offline on the computer, without a web browser or a server.
-
-## Application Architecture
-The diagram below maps out how the viewer's actions travel through the application layers
-down to the local database, using a **Diagrams-as-Code** design pipeline.
-
-```mermaid
----
-title: Streamy Desktop Application Architecture
----
-flowchart TD
-    %% Application layers from the viewer down to local storage
-
-    Viewer["👤 Viewer <br> (Mouse / Keyboard)"]
-    UI["🖥️ Tkinter Interface <br> (Login, Catalog, Dialogs)"]
-    Logic["⚙️ Domain Models <br> (Title, Film, TVShow, Review)"]
-    Persistence["📦 Persistence Layer <br> (database.py)"]
-    Storage[("💾 SQLite Database <br> (streamy.db)")]
-    Player{"🎬 Video Player <br> (Operating System)"}
-
-    Viewer -- 1. Clicks and typing --> UI
-    UI -- 2. Business rules --> Logic
-    Logic -- 3. SQL queries --> Persistence
-    Persistence -- 4. Read / write --> Storage
-    UI -- 5. Play trailer --> Player
+# Streamy – Desktop App
+Streamy is a desktop application (Python, Tkinter, SQLite) to browse a catalog of films and TV shows,
+write reviews and watch trailers. Software Technology project – GEIAL314-B2a.
+## Features- Viewer login (demo account: `viewer` / `streamy123`)- Disney+-style catalog with posters, filters (Home / Films / TV Shows) and 
+search- Title details: average rating, seasons and episodes- Add a film or TV show, delete a title- Reviews rated from 1 to 5 stars- ▶ Play button that opens the trailer in the computer's video player
+## Run from source
+```bash
+python main.py
 ```
+Requires Python 3.10+ (Tkinter and SQLite are included) and Pillow (`pip install pillow`). Put a video named `trailer.mp4` in the `videos` folder to test the Play button, and the poster pictures in the `posters` folder.
+## Build the executable
+Page 54 of 57
+Streamy App – Project Guide
+```bash
+pip install pyinstaller
+pyinstaller --onefile --windowed --name Streamy main.py
+```
+The executable is created in `dist/`. Copy the `videos` and `posters` folders next to `Streamy.exe`.
+## Documentation- [Software Requirements Specification](docs/SRS.md)- [Architecture diagrams](docs/architecture.md)
+## Project structure
+| File | Role |
+|------|------|
+| `main.py` | Entry point, menu bar |
+| `login.py` | Login window |
+| `catalog.py` | Main catalog window |
+| `dialogs.py` | Add-title pop-up |
+| `models.py` | Domain classes |
+| `database.py` | SQLite persistence layer |
+| `theme.py` | Colors, fonts, drawing helpers |
+| `posters.py` | Poster image loading (Pillow) |
