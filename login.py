@@ -33,6 +33,7 @@ class LoginWindow(tk.Toplevel):
         self.error = tk.Label(box, text="", bg=PANEL, fg=RED, font=font(9))
         self.error.pack(anchor="w", pady=(0, 8))
         tk.Button(box, text="SIGN IN", command=self.submit, bg=BLUE, fg=TEXT, activebackground="#0483ee", activeforeground=TEXT, relief="flat", font=font(10, "bold"), pady=8, cursor="hand2").pack(fill="x")
+        tk.Button(box, text="CREATE ACCOUNT", command=self.create_account, bg=PANEL, fg=TEXT, relief="solid", bd=1, font=font(9, "bold"), pady=6, cursor="hand2").pack(fill="x", pady=(8, 0))
         tk.Label(box, text="Demo account: viewer / streamy123", bg=PANEL, fg=MUTED, font=font(8)).pack(pady=(14, 0))
         self.bind("<Return>", lambda event: self.submit())
         self.username.focus_set()
@@ -48,6 +49,16 @@ class LoginWindow(tk.Toplevel):
         else:                                             # else: autentication failure
             self.error.config(text="Invalid username or password.")
             self.password.delete(0, "end")
+
+
+    def create_account(self):
+        username, password = self.username.get().strip(), self.password.get()
+        error = database.create_user(username, password)
+        if error:
+            self.error.config(text=error)
+        else:
+            self.destroy()
+            self.on_success(username)
 
 if __name__ == "__main__":
     # Test the login screen on its own

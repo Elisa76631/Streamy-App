@@ -21,6 +21,7 @@ class CatalogWindow(tk.Frame):
             self.selected = None
             self.filter = "HOME"
             self._build_navbar()
+            self._build_filters()
             body = tk.Frame(self, bg=BG)
             body.pack(fill="both", expand=True, padx=28, pady=(6, 18))
             self._build_grid(body)
@@ -28,6 +29,28 @@ class CatalogWindow(tk.Frame):
             self.details.pack(side="right", fill="y", padx=(18, 0))
             self.details.pack_propagate(False)
             self.refresh()
+
+    def _build_filters(self):
+        bar = tk.Frame(self, bg=BG)
+        bar.pack(fill="x", padx=28, pady=(0, 6))
+        self.genre_var = tk.StringVar(value="All genres")
+        self.year_var = tk.StringVar(value="All years")
+        self.rating_var = tk.StringVar(value="All ratings")
+        self.genre_box = ttk.Combobox(bar, textvariable=self.genre_var, state="readonly", style="Dark.TCombobox", width=14)
+        year_box = ttk.Combobox(bar, textvariable=self.year_var, state="readonly", style="Dark.TCombobox", width=12,
+                                values=["All years", "2020s", "2010s", "2000s", "Before 2000"])
+        rating_box = ttk.Combobox(bar, textvariable=self.rating_var, state="readonly", style="Dark.TCombobox", width=12,
+                                  values=["All ratings", "5 stars", "4+ stars", "3+ stars", "2+ stars"])
+        for box in (self.genre_box, year_box, rating_box):
+            box.pack(side="left", padx=(0, 10))
+            box.bind("<<ComboboxSelected>>", lambda e: self.show_posters())
+        tk.Button(bar, text="RESET", command=self.reset_filters, bg=PANEL, fg=TEXT, relief="flat", font=font(9, "bold"), padx=10, cursor="hand2").pack(side="left")
+
+    def reset_filters(self):
+        self.genre_var.set("All genres")
+        self.year_var.set("All years")
+        self.rating_var.set("All ratings")
+        self.show_posters()
 
     # ---------- Layout ----------
     def _build_navbar(self):
@@ -83,6 +106,7 @@ self.canvas.yview_scroll(1, "units"))
         self.selected = next((t for t in self.titles if t.title_id == keep_id), None)
         if self.selected is None and self.titles:
             self.selected = self.titles[0]
+        self.genre_box["values"] = ["All genres"] + sorted({t.genre for t in self.titles if t.genre})    
         self.show_posters()
         self.show_details()
 
@@ -91,9 +115,22 @@ self.canvas.yview_scroll(1, "units"))
         self.show_posters()
 
     def visible_titles(self, kind):
-         
         text = self.search_var.get().strip().lower()
-        return [t for t in self.titles if t.kind == kind and text in t.name.lower()]
+        genre, period, rating = self.genre_var.get(), self.year_var.get(), self.rating_var.get()
+        result = []
+        for t in self.titles:
+            if t.kind != kind or text not in t.name.lower():
+                continue
+            if genre != "All genres" and t.genre != genre:
+                continue
+            if period == "Before 2000" and t.release_year >= 2000:
+                continue
+            if period[:4].isdigit() and not int(period[:4]) <= t.release_year < int(period[:4]) + 10:
+                continue
+            if rating != "All ratings" and t.average_rating() < int(rating[0]):
+                continue
+            result.append(t)
+        return result
     
     # ---------- Posters ----------
     def show_posters(self):
@@ -126,8 +163,7 @@ self.canvas.yview_scroll(1, "units"))
         if image:
             c.create_image(0, 0, image=image, anchor="nw")
         else:
-            draw_gradient(c, POSTER_W, POSTER_H, 
-*poster_colors(title.title_id))
+            draw_gradient(c, POSTER_W, POSTER_H, *poster_colors(title.title_id))
         c.create_text(12, POSTER_H - 36, text=title.name, fill=TEXT, font=font(12, "bold"), anchor="sw", width=POSTER_W - 20)
         c.create_text(12, POSTER_H - 22, text=f"{title.release_year} • {title.genre}", fill=MUTED, font=font(8), anchor="w")
         if title.reviews:
@@ -217,13 +253,9 @@ self.canvas.yview_scroll(1, "units"))
     def play_trailer(self):
 
         """Open the trailer with the computer's default video player."""
-        path = self.selected.trailer
-
-        if path and not os.path.isabs(path):
-            path = os.path.join(database.app_folder(), path)
-
-        if not path or not os.path.exists(path):
-            messagebox.showinfo("No trailer", "No trailer video found for this title.\n""Put a file named trailer.mp4 in the videos folder.", parent=self.winfo_toplevel())
+        path = database.find_trailer(self.selected)
+        if not path:
+            messagebox.showinfo("No trailer", f"No video found.\nPut a file named {database.slugify(self.selected.name)}.mp4 in the videos folder.", parent=self.winfo_toplevel())
             return
         
         if sys.platform == "win32":

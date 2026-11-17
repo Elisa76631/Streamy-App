@@ -57,16 +57,16 @@ CREATE TABLE IF NOT EXISTS reviews (
 """
 DEMO_TITLES = [
     # (name, kind, year, genre, duration, seasons, reviews)
-    ("Inception", "film", 2010, "Sci-Fi", 148, 0,[(5, "Mind-blowing plot, I watched it twice."), (4, "Great visuals, a bit long in the middle.")]),
-    ("Interstellar", "film", 2014, "Sci-Fi", 169, 0, [(5, "The soundtrack is incredible.")]),
-    ("The Grand Budapest Hotel", "film", 2014, "Comedy", 99, 0, [(4, "Funny and beautiful.")]),
-    ("Parasite", "film", 2019, "Thriller", 132, 0, [(5, "A masterpiece.")]),
-    ("Dune", "film", 2021, "Sci-Fi", 155, 0, [(4, "Epic world-building.")]),
-    ("Breaking Bad", "tv show", 2008, "Drama", 0, 5, [(5, "Best series ever made.")]),
-    ("Stranger Things", "tv show", 2016, "Sci-Fi", 0, 4, [(4, "Great 80s vibe.")]),
-    ("The Office", "tv show", 2005, "Comedy", 0, 9, [(4, "Always makes me laugh.")]),
-    ("Dark", "tv show", 2017, "Mystery", 0, 3, [(5, "Complex but brilliant.")]),
-    ("Sherlock", "tv show", 2010, "Crime", 0, 4, [(4, "Clever and fastpaced.")]),
+    ("Inception", "film", 2010, "Sci-Fi", 148, 0,[(5, "Mind-blowing plot, I watched it twice.", "lea_cinephile"), (4, "Great visuals, a bit long in the middle.", "tomis_r")]),
+    ("Interstellar", "film", 2014, "Sci-Fi", 169, 0, [(5, "The soundtrack is incredible.", "Joska")]),
+    ("The Grand Budapest Hotel", "film", 2014, "Comedy", 99, 0, [(4, "Funny and beautiful.", "Punkinox")]),
+    ("Parasite", "film", 2019, "Thriller", 132, 0, [(5, "A masterpiece.", "Wisdon N")]),
+    ("Dune", "film", 2021, "Sci-Fi", 155, 0, [(4, "Epic world-building.", "Hairycrackers")]),
+    ("Breaking Bad", "tv show", 2008, "Drama", 0, 5, [(5, "Best series ever made.", "Pretty 31")]),
+    ("Stranger Things", "tv show", 2016, "Sci-Fi", 0, 4, [(4, "Great 80s vibe.", "kcorreia04")]),
+    ("The Office", "tv show", 2005, "Comedy", 0, 9, [(4, "Always makes me laugh.", "code_cousins")]),
+    ("Dark", "tv show", 2017, "Mystery", 0, 3, [(5, "Complex but brilliant.", "Hardisk")]),
+    ("Sherlock", "tv show", 2010, "Crime", 0, 4, [(4, "Clever and fastpaced.", "Minipouss")]),
 ]
 
 def hash_password(password):
@@ -83,28 +83,57 @@ def init_db():
         conn.executescript(SCHEMA)
         # Add the poster column to databases created before this feature
         columns = [row[1] for row in conn.execute("PRAGMA table_info(titles)")]
-        if "poster" not in columns:
+        if "poster" not in columns: 
             conn.execute("ALTER TABLE titles ADD COLUMN poster TEXT DEFAULT ''")
             for name, *_ in DEMO_TITLES:
                 conn.execute("UPDATE titles SET poster = ? WHERE name = ?", (poster_file(name), name))
+        conn.execute("UPDATE titles SET trailer = '' WHERE trailer = 'videos/trailer.mp4'")
+        # Give the demo reviews of older databases their real authors
+        for *_, demo_reviews in DEMO_TITLES:
+            for rating, text, author in demo_reviews:
+                conn.execute("UPDATE reviews SET author = ? WHERE author = 'viewer' AND review_text = ?", (author, text))
         if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
             conn.execute("INSERT INTO users (username, password_hash) VALUES (?, ?)",
                          ("viewer", hash_password("streamy123")))
         if conn.execute("SELECT COUNT(*) FROM titles").fetchone()[0] == 0:
             for name, kind, year, genre, duration, seasons, reviews in DEMO_TITLES:
 
-                title_id = _insert_title(conn, name, kind, year, genre, duration, "videos/trailer.mp4", poster_file(name))
+                title_id = _insert_title(conn, name, kind, year, genre, duration, "", poster_file(name))
                 for s in range(1, seasons + 1):
                     cur = conn.execute("INSERT INTO seasons (title_id, season_number) VALUES (?, ?)", (title_id, s))
                     for e in range(1, 9):
                         conn.execute("INSERT INTO episodes (season_id, episode_title, duration_minutes) VALUES (?, ?, ?)", (cur.lastrowid, f"Episode {e}", 45))
-                for rating, text in reviews:
-                    conn.execute("INSERT INTO reviews (title_id, author, rating_stars, review_text) VALUES (?, ?, ?, ?)", (title_id, "viewer", rating, text))
+                for rating, text, author in reviews:
+                    conn.execute("INSERT INTO reviews (title_id, author, rating_stars, review_text) VALUES (?, ?, ?, ?)", (title_id, author, rating, text))
+
+def slugify(name):
+    """'The Office' -> 'the_office'"""
+    return "".join(c if c.isalnum() else "_" for c in name.lower()).strip("_")
 
 def poster_file(name):
     """Default poster path of a demo title, e.g. 'The Office' -> posters/the_office.jpg"""
-    slug = "".join(c if c.isalnum() else "_" for c in name.lower()).strip("_")
-    return f"posters/{slug}.jpg"
+    return f"posters/{slugify(name)}.jpg"
+
+def video_folders():
+    """Folders searched for trailers: videos/ next to the app, plus dist/videos/
+    when running from source (so the videos are not duplicated)."""
+    folders = [os.path.join(app_folder(), "videos")]
+    if not getattr(sys, "frozen", False):
+        folders.append(os.path.join(app_folder(), "dist", "videos"))
+    return folders
+
+def find_trailer(title):
+    """Trailer of a title: the file chosen when it was added, else videos/<name>.mp4"""
+    if title.trailer:
+        full = title.trailer if os.path.isabs(title.trailer) else os.path.join(app_folder(), title.trailer)
+        if os.path.exists(full):
+            return full
+    for folder in video_folders():
+        for ext in (".mp4", ".mov", ".mkv", ".avi"):
+            full = os.path.join(folder, slugify(title.name) + ext)
+            if os.path.exists(full):
+                return full
+    return None
 
 def _insert_title(conn, name, kind, year, genre, duration, trailer, poster=""):
     cur = conn.execute(
@@ -168,6 +197,18 @@ def delete_title(title_id):
 def add_review(title_id, rating, text, author="viewer"):
     with connect() as conn:
         conn.execute("INSERT INTO reviews (title_id, author, rating_stars, review_text) VALUES (?, ?, ?, ?)", (title_id, author, rating, text))
+
+def create_user(username, password):
+    if len(username) < 3:
+        return "Pseudo: 3 characters min."
+    if len(password) < 4:
+        return "Password: 4 characters min."
+    try:
+        with connect() as conn:
+            conn.execute("INSERT INTO users (username, password_hash) VALUES (?, ?)", (username, hash_password(password)))
+    except sqlite3.IntegrityError:
+        return "This pseudo is already taken."
+    return None
 
 if __name__ == "__main__":
     init_db()

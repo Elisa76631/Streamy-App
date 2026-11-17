@@ -9,3 +9,6 @@ dist/
 
 # Streamy local database
 streamy.db
+
+# Video
+videos/

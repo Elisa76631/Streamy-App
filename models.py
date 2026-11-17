@@ -1,10 +1,6 @@
 """Streamy domain models (UML class diagram from Labs 7-8)."""
 
 class Review:
-
-    """A viewer's opinion about a title (rating from 1 to 5 stars)."""
-
-class Review:
     """A viewer's opinion about a title (rating from 1 to 5 stars)."""
 
     def __init__(self, rating, text, author="viewer", review_id=None):
