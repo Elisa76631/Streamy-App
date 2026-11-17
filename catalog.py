@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 import database
 from dialogs import AddTitleDialog
 from models import TVShow
+from posters import load_poster
 from theme import (BG, BLUE, CARD, GOLD, MUTED, PANEL, TEXT, draw_gradient, font, poster_colors, stars)
 POSTER_W, POSTER_H, COLUMNS = 150, 210, 5
 
@@ -121,7 +122,12 @@ self.canvas.yview_scroll(1, "units"))
 
         is_selected = self.selected is not None and title.title_id == self.selected.title_id
         c = tk.Canvas(self.grid_frame, width=POSTER_W, height=POSTER_H, bg=BG, highlightthickness=3, highlightbackground=TEXT if is_selected else BG, cursor="hand2")
-        draw_gradient(c, POSTER_W, POSTER_H, *poster_colors(title.title_id))
+        image = load_poster(title.poster, POSTER_W, POSTER_H)
+        if image:
+            c.create_image(0, 0, image=image, anchor="nw")
+        else:
+            draw_gradient(c, POSTER_W, POSTER_H, 
+*poster_colors(title.title_id))
         c.create_text(12, POSTER_H - 36, text=title.name, fill=TEXT, font=font(12, "bold"), anchor="sw", width=POSTER_W - 20)
         c.create_text(12, POSTER_H - 22, text=f"{title.release_year} • {title.genre}", fill=MUTED, font=font(8), anchor="w")
         if title.reviews:
@@ -134,6 +140,7 @@ self.canvas.yview_scroll(1, "units"))
         self.selected = title
         self.show_posters()
         self.show_details()
+
     # ---------- Details panel ----------
     def show_details(self):
         
@@ -146,7 +153,11 @@ self.canvas.yview_scroll(1, "units"))
             return
         hero = tk.Canvas(self.details, width=340, height=150, highlightthickness=0, bg=PANEL)
         hero.pack()
-        draw_gradient(hero, 340, 150, poster_colors(t.title_id)[0], PANEL)
+        image = load_poster(t.poster, 340, 150, fade_to=PANEL)
+        if image:
+            hero.create_image(0, 0, image=image, anchor="nw")
+        else:
+            draw_gradient(hero, 340, 150, poster_colors(t.title_id)[0], PANEL)
         hero.create_text(20, 66, text=t.name, fill=TEXT, font=font(19, "bold"), anchor="w", width=300)
         hero.create_text(20, 112, text=t.summary(), fill=MUTED, font=font(8, "bold"), anchor="w")
         rating = f"{stars(t.average_rating())}   {t.average_rating()} / 5" if t.reviews else "No rating yet"
@@ -217,7 +228,7 @@ self.canvas.yview_scroll(1, "units"))
         
         if sys.platform == "win32":
             os.startfile(path)
-            
+
         elif sys.platform == "darwin":
             subprocess.Popen(["open", path])
         else:

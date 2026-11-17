@@ -17,7 +17,7 @@ class Review:
         self.author = author
 
     def stars(self):
-        
+
         return "★" * self.rating + "☆" * (5 - self.rating)
 
 class Title:
@@ -33,7 +33,8 @@ class Title:
         self.name = name
         self.release_year = release_year
         self.genre = genre
-        self.trailer = trailer  # path to a video file (optional)
+        self.trailer = trailer  # path to a video file 
+        self.poster = ""   # path to a poster image
         self.reviews = []       # Title 1 -- 0..* Review
 
     def add_review(self, review):

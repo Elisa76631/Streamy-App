@@ -12,7 +12,7 @@ user profiles, recommendations.
 |----|-------------|
 | FR-01 | The system shall authenticate a viewer with a username and password. |
 | FR-02 | The system shall display an error message when the credentials are invalid. |
-| FR-03 | The system shall display the catalog of films and TV shows as posters. |
+| FR-03 | The system shall display the catalog of films and TV shows as posters with a picture for each title. |
 | FR-04 | The system shall filter the catalog by type (Home, Films, TV Shows). |
 | FR-05 | The system shall search titles by name. |
 | FR-06 | The system shall show the details of a selected title (year, genre, duration or seasons, average rating). |
@@ -23,7 +23,7 @@ user profiles, recommendations.
 ## 4. Non-Functional Requirements (NFR)
 | ID | Requirement |
 |----|-------------|
-| NFR-01 | The application shall be written in Python 3 using only the standard library(Tkinter, SQLite). |
+| NFR-01 | The application shall be written in Python 3 with Tkinter, SQLite and Pillow (poster images). |
 | NFR-02 | The application shall run offline as a desktop application (no web browser, no server). |
 | NFR-03 | Data shall persist locally in a SQLite database file 
 (`streamy.db`). |
