@@ -10,6 +10,7 @@ from models import TVShow
 from posters import load_poster
 from theme import (BG, BLUE, CARD, GOLD, MUTED, PANEL, TEXT, draw_gradient, font, poster_colors, stars)
 POSTER_W, POSTER_H, COLUMNS = 150, 210, 5
+WHEEL_STEP = 60  # pixels scrolled per mouse wheel notch
 
 class CatalogWindow(tk.Frame):
      
@@ -86,16 +87,36 @@ self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.configure(yscrollcommand=scrollbar.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
-        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
-        self.canvas.bind_all("<Button-4>", lambda e: 
-self.canvas.yview_scroll(-1, "units"))
-        self.canvas.bind_all("<Button-5>", lambda e: 
-self.canvas.yview_scroll(1, "units"))
-        
-    def _on_mousewheel(self, event):
+        # yscrollincrement=1: one scroll "unit" = 1 pixel, for smooth touchpad scrolling
+        self.canvas.configure(yscrollincrement=1)
+        self._scroll_rest = 0.0
+        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)                       # mouse wheel (and touchpad on Tk 8.6)
+        self.canvas.bind_all("<Button-4>", lambda e: self._scroll_pixels(-WHEEL_STEP))  # Linux
+        self.canvas.bind_all("<Button-5>", lambda e: self._scroll_pixels(WHEEL_STEP))
+        try:
+            self.canvas.bind_all("<TouchpadScroll>", self._on_touchpad)                 # two-finger scroll (Tk 9)
+        except tk.TclError:
+            pass  # Tk 8.6 has no TouchpadScroll event: touchpads send MouseWheel instead
 
-        step = -1 if event.delta > 0 else 1
-        self.canvas.yview_scroll(step, "units")
+    def _scroll_pixels(self, amount):
+        """Scroll the posters by `amount` pixels (keeps the fractions between events)."""
+        self._scroll_rest += amount
+        step = int(self._scroll_rest)
+        if step:
+            self._scroll_rest -= step
+            self.canvas.yview_scroll(step, "units")
+
+    def _on_mousewheel(self, event):
+        # One wheel notch = delta 120 on Windows (1 on macOS); touchpads send smaller deltas
+        notches = event.delta / 120 if sys.platform == "win32" else event.delta
+        self._scroll_pixels(-notches * WHEEL_STEP)
+
+    def _on_touchpad(self, event):
+        # Tk 9 packs both directions in delta: high 16 bits = x, low 16 bits = y (signed)
+        dy = event.delta & 0xFFFF
+        if dy >= 0x8000:
+            dy -= 0x10000
+        self._scroll_pixels(-dy)
 
     # ---------- Data ----------
     def refresh(self, keep_id=None):

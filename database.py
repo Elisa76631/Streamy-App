@@ -67,6 +67,16 @@ DEMO_TITLES = [
     ("The Office", "tv show", 2005, "Comedy", 0, 9, [(4, "Always makes me laugh.", "code_cousins")]),
     ("Dark", "tv show", 2017, "Mystery", 0, 3, [(5, "Complex but brilliant.", "Hardisk")]),
     ("Sherlock", "tv show", 2010, "Crime", 0, 4, [(4, "Clever and fastpaced.", "Minipouss")]),
+    ("The Room", "film", 2003, "Drama", 99, 0, [(1, "So bad it's almost funny.", "maxime.drn"), (2, "Terrible acting, iconic lines.", "sarahh_33")]),
+    ("Cats", "film", 2019, "Musical", 110, 0, [(1, "The CGI gave me nightmares.", "juju_lmt"), (1, "Why does this exist?", "kevin.prt")]),
+    ("Catwoman", "film", 2004, "Action", 104, 0, [(1, "Nothing to do with the comics.", "nathan_bzh"), (2, "Halle Berry deserved better.", "ines.mrc")]),
+    ("Batman & Robin", "film", 1997, "Action", 125, 0, [(2, "Too many ice puns.", "thomas_rvl"), (1, "Nipples on the batsuit. Enough said.", "loulou_92")]),
+    ("Dragonball Evolution", "film", 2009, "Action", 85, 0, [(1, "Fans deserved better.", "hugo.dbz"), (1, "Goku in high school?? No.", "yanis_77")]),
+    ("Morbius", "film", 2022, "Action", 104, 0, [(2, "It's Morbin' time... sadly.", "clem.vdl"), (1, "Forgot it the next day.", "antoine_gtr")]),
+    ("Inhumans", "tv show", 2017, "Sci-Fi", 0, 1, [(1, "Cancelled for a reason.", "lea.fnt"), (2, "The dog was the best actor.", "mehdi_31")]),
+    ("Iron Fist", "tv show", 2017, "Action", 0, 2, [(2, "Weakest Marvel Netflix show.", "quentin.lbr"), (2, "The fights are so slow.", "emma_gss")]),
+    ("Velma", "tv show", 2023, "Comedy", 0, 2, [(1, "Not the Scooby-Doo I grew up with.", "pauline.cht"), (1, "Not funny at all.", "romain_dlc")]),
+    ("The Idol", "tv show", 2023, "Drama", 0, 1, [(1, "Uncomfortable and empty.", "chloe.brd"), (2, "Great music, awful story.", "lucas_mtn")]),
 ]
 
 def hash_password(password):
