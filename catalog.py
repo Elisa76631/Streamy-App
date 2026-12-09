@@ -7,10 +7,11 @@ from tkinter import messagebox, ttk
 import database
 from dialogs import AddTitleDialog
 from models import TVShow
-from posters import load_poster
+from posters import load_backdrop, load_poster, load_thumbnail
 from theme import (BG, BLUE, CARD, GOLD, MUTED, PANEL, TEXT, draw_gradient, font, poster_colors, stars)
 POSTER_W, POSTER_H, COLUMNS = 150, 210, 5
 WHEEL_STEP = 60  # pixels scrolled per mouse wheel notch
+THUMB_W, THUMB_H, HERO_H = 104, 156, 192  # poster in the details panel (2:3 ratio) and its header height
 
 class CatalogWindow(tk.Frame):
      
@@ -21,6 +22,7 @@ class CatalogWindow(tk.Frame):
             self.titles = []
             self.selected = None
             self.filter = "HOME"
+            self.columns = COLUMNS
             self._build_navbar()
             self._build_filters()
             body = tk.Frame(self, bg=BG)
@@ -67,6 +69,7 @@ class CatalogWindow(tk.Frame):
             label.bind("<Button-1>", lambda e, i=item: self.set_filter(i))
             self.nav_labels[item] = label
         tk.Button(nav, text="+  ADD TITLE", command=self.open_add_dialog, bg=BLUE, fg=TEXT, activebackground="#0483ee", activeforeground=TEXT, relief="flat", font=font(10, "bold"), padx=16, pady=6, cursor="hand2").pack(side="right")
+        tk.Button(nav, text="⟳  REFRESH", command=self.refresh, bg=PANEL, fg=TEXT, activebackground=CARD, activeforeground=TEXT, relief="flat", font=font(10, "bold"), padx=14, pady=6, cursor="hand2").pack(side="right", padx=(0, 10))
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *args: self.show_posters())
         search = ttk.Entry(nav, textvariable=self.search_var, style="Dark.TEntry", width=24)
@@ -78,7 +81,8 @@ class CatalogWindow(tk.Frame):
         """Scrollable area that holds the posters."""
         wrapper = tk.Frame(parent, bg=BG)
         wrapper.pack(side="left", fill="both", expand=True)
-        self.canvas = tk.Canvas(wrapper, bg=BG, highlightthickness=0)
+        # yscrollincrement=1: one scroll "unit" = 1 pixel, for smooth touchpad scrolling
+        self.canvas = tk.Canvas(wrapper, bg=BG, highlightthickness=0, yscrollincrement=1)
         scrollbar = ttk.Scrollbar(wrapper, orient="vertical", command=self.canvas.yview, style="Dark.Vertical.TScrollbar")
         self.grid_frame = tk.Frame(self.canvas, bg=BG)
         self.grid_frame.bind("<Configure>", lambda e: 
@@ -87,8 +91,7 @@ self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.configure(yscrollcommand=scrollbar.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
-        # yscrollincrement=1: one scroll "unit" = 1 pixel, for smooth touchpad scrolling
-        self.canvas.configure(yscrollincrement=1)
+        self.canvas.bind("<Configure>", self._on_resize)
         self._scroll_rest = 0.0
         self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)                       # mouse wheel (and touchpad on Tk 8.6)
         self.canvas.bind_all("<Button-4>", lambda e: self._scroll_pixels(-WHEEL_STEP))  # Linux
@@ -97,6 +100,13 @@ self.canvas.configure(scrollregion=self.canvas.bbox("all")))
             self.canvas.bind_all("<TouchpadScroll>", self._on_touchpad)                 # two-finger scroll (Tk 9)
         except tk.TclError:
             pass  # Tk 8.6 has no TouchpadScroll event: touchpads send MouseWheel instead
+
+    def _on_resize(self, event):
+        """Fit as many posters per row as the visible width allows."""
+        columns = max(1, event.width // (POSTER_W + 18)) # posters + border + gap
+        if columns != self.columns:
+            self.columns = columns
+            self.show_posters()
 
     def _scroll_pixels(self, amount):
         """Scroll the posters by `amount` pixels (keeps the fractions between events)."""
@@ -159,6 +169,7 @@ self.canvas.configure(scrollregion=self.canvas.bbox("all")))
             label.config(fg=TEXT if label_name == self.filter else MUTED)
         for widget in self.grid_frame.winfo_children():
             widget.destroy()
+        self.poster_widgets = {} # title_id => poster canvas
         sections = []
         if self.filter in ("HOME", "FILMS"):
             sections.append(("Films", self.visible_titles("film")))
@@ -166,14 +177,14 @@ self.canvas.configure(scrollregion=self.canvas.bbox("all")))
             sections.append(("TV Shows", self.visible_titles("tv show")))
         row = 0
         for heading, items in sections:
-            tk.Label(self.grid_frame, text=heading, bg=BG, fg=TEXT, font=font(14, "bold")).grid(row=row, column=0, columnspan=COLUMNS, sticky="w", pady=(4, 8))
+            tk.Label(self.grid_frame, text=heading, bg=BG, fg=TEXT, font=font(14, "bold")).grid(row=row, column=0, columnspan=self.columns, sticky="w", pady=(4, 8))
             row += 1
             if not items:
-                tk.Label(self.grid_frame, text="No title found.", bg=BG, fg=MUTED, font=font(10)).grid(row=row, column=0, columnspan=COLUMNS, sticky="w", pady=(0, 16))
+                tk.Label(self.grid_frame, text="No title found.", bg=BG, fg=MUTED, font=font(10)).grid(row=row, column=0, columnspan=self.columns, sticky="w", pady=(0, 16))
                 row += 1
             for i, title in enumerate(items):
-                self._poster(title).grid(row=row + i // COLUMNS, column=i % COLUMNS, padx=(0, 12), pady=(0, 14))
-            row += (len(items) + COLUMNS - 1) // COLUMNS
+                self._poster(title).grid(row=row + i // self.columns, column=i % self.columns, padx=(0, 12), pady=(0, 14))
+            row += (len(items) + self.columns - 1) // self.columns
         self.canvas.yview_moveto(0)
 
     def _poster(self, title):
@@ -190,12 +201,18 @@ self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         if title.reviews:
             c.create_text(POSTER_W - 10, 14, text=stars(title.average_rating()), fill=GOLD, font=font(8), anchor="ne")
         c.bind("<Button-1>", lambda e, t=title: self.select(t))
+        self.poster_widgets[title.title_id] = c
         return c
     
     def select(self, title):
-
+        # Only move the white border: no redraw, so no flicker and no scroll jump
+        old = self.poster_widgets.get(self.selected.title_id) if self.selected else None
+        if old:
+            old.config(highlightbackground=BG)
         self.selected = title
-        self.show_posters()
+        new = self.poster_widgets.get(title.title_id)
+        if new:
+            new.config(highlightbackground=TEXT)
         self.show_details()
 
     # ---------- Details panel ----------
@@ -208,15 +225,25 @@ self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         if t is None:
             tk.Label(self.details, text="No title yet.\nClick + ADD TITLE.", bg=PANEL, fg=MUTED, font=font(11)).pack(expand=True)
             return
-        hero = tk.Canvas(self.details, width=340, height=150, highlightthickness=0, bg=PANEL)
-        hero.pack()
-        image = load_poster(t.poster, 340, 150, fade_to=PANEL)
-        if image:
-            hero.create_image(0, 0, image=image, anchor="nw")
+        thumbnail = load_thumbnail(t.poster, THUMB_W, THUMB_H)
+        if thumbnail:
+            # Whole poster on the left, blurred copy of it as background, text on the right
+            hero = tk.Canvas(self.details, width=340, height=HERO_H, highlightthickness=0, bg=PANEL)
+            hero.pack()
+            backdrop = load_backdrop(t.poster, 340, HERO_H, fade_to=PANEL)
+            if backdrop:
+                hero.create_image(0, 0, image=backdrop, anchor="nw")
+            hero.create_image(20, 18, image=thumbnail, anchor="nw")
+            text_x, text_w = 20 + THUMB_W + 14, 340 - (20 + THUMB_W + 14) - 16
+            name = hero.create_text(text_x, 24, text=t.name, fill=TEXT, font=font(15, "bold"), anchor="nw", width=text_w)
+            hero.create_text(text_x, hero.bbox(name)[3] + 10, text=t.summary(), fill=MUTED, font=font(8, "bold"), anchor="nw", width=text_w)
         else:
+            # No picture available: color gradient as before
+            hero = tk.Canvas(self.details, width=340, height=150, highlightthickness=0, bg=PANEL)
+            hero.pack()
             draw_gradient(hero, 340, 150, poster_colors(t.title_id)[0], PANEL)
-        hero.create_text(20, 66, text=t.name, fill=TEXT, font=font(19, "bold"), anchor="w", width=300)
-        hero.create_text(20, 112, text=t.summary(), fill=MUTED, font=font(8, "bold"), anchor="w")
+            hero.create_text(20, 66, text=t.name, fill=TEXT, font=font(19, "bold"), anchor="w", width=300)
+            hero.create_text(20, 112, text=t.summary(), fill=MUTED, font=font(8, "bold"), anchor="w")
         rating = f"{stars(t.average_rating())}   {t.average_rating()} / 5" if t.reviews else "No rating yet"
         tk.Label(self.details, text=rating, bg=PANEL, fg=GOLD, font=font(11)).pack(anchor="w", padx=20, pady=(4, 2))
         
@@ -245,8 +272,15 @@ self.canvas.configure(scrollregion=self.canvas.bbox("all")))
             card.pack(fill="x", padx=20, pady=3)
             tk.Label(card, text=f"{review.stars()}   {review.author}", bg=CARD, fg=GOLD, font=font(8) ).pack(anchor="w", padx=10, pady=(6, 0))
             tk.Label(card, text=review.text, bg=CARD, fg=TEXT, font=font(9), wraplength=270, justify="left" ).pack(anchor="w", padx=10, pady=(1, 6))
+            if review.author == self.username:  # only the author can delete their review
+                tk.Button(card, text="✕", command=lambda r=review: self.delete_review(r), bg=CARD, fg=MUTED, activebackground=CARD, relief="flat", font=font(8), cursor="hand2").place(relx=1, x=-6, y=4, anchor="ne")
 
     # ---------- Actions ----------
+    def delete_review(self, review):
+        if messagebox.askyesno("Delete review", "Delete this review?", parent=self.winfo_toplevel()):
+            database.delete_review(review.review_id)
+            self.refresh(keep_id=self.selected.title_id)
+
     def open_add_dialog(self):
         AddTitleDialog(self.winfo_toplevel(), on_saved=self.after_add)
 
