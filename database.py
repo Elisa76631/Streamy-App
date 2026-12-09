@@ -1,6 +1,7 @@
 """SQLite persistence layer (ERD from Lab 9)."""
 import hashlib
 import os
+import re
 import sqlite3
 import sys
 from models import Film, Review, TVShow
@@ -77,6 +78,7 @@ DEMO_TITLES = [
     ("Iron Fist", "tv show", 2017, "Action", 0, 2, [(2, "Weakest Marvel Netflix show.", "quentin.lbr"), (2, "The fights are so slow.", "emma_gss")]),
     ("Velma", "tv show", 2023, "Comedy", 0, 2, [(1, "Not the Scooby-Doo I grew up with.", "pauline.cht"), (1, "Not funny at all.", "romain_dlc")]),
     ("The Idol", "tv show", 2023, "Drama", 0, 1, [(1, "Uncomfortable and empty.", "chloe.brd"), (2, "Great music, awful story.", "lucas_mtn")]),
+    ("Oppenheimer", "film", 2023, "Thriller", 180, 0, [(5, "Stunning and intense.", "lea_cinephile"), (4, "Long but powerful.", "tomis_r")]),
 ]
 
 def hash_password(password):
@@ -117,8 +119,8 @@ def init_db():
                     conn.execute("INSERT INTO reviews (title_id, author, rating_stars, review_text) VALUES (?, ?, ?, ?)", (title_id, author, rating, text))
 
 def slugify(name):
-    """'The Office' -> 'the_office'"""
-    return "".join(c if c.isalnum() else "_" for c in name.lower()).strip("_")
+    """'The Office' -> 'the_office', 'Batman & Robin' -> 'batman_robin'"""
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
 
 def poster_file(name):
     """Default poster path of a demo title, e.g. 'The Office' -> posters/the_office.jpg"""
