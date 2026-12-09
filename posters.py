@@ -2,7 +2,7 @@
 import os
 import database
 try:
-    from PIL import Image, ImageOps, ImageTk
+    from PIL import Image, ImageFilter, ImageOps, ImageTk
     PILLOW_OK = True
 
 except ImportError:  # Pillow not installed: the app falls back to color gradients
@@ -46,3 +46,45 @@ for i in (1, 3, 5))
     photo = ImageTk.PhotoImage(img)
     _cache[key] = photo
     return photo
+
+def _open(path):
+    """Full path + mtime of a usable poster, or None."""
+    path = _full_path(path)
+    if not PILLOW_OK or not path or not os.path.exists(path):
+        return None
+    return path, os.path.getmtime(path)
+
+
+def load_thumbnail(path, width, height):
+    """The whole poster (no shadow), cropped only to the exact poster ratio."""
+    found = _open(path)
+    if not found:
+        return None
+    key = ("thumb", *found, width, height)
+    if key not in _cache:
+        try:
+            img = ImageOps.fit(Image.open(found[0]).convert("RGB"), (width, height), centering=(0.5, 0.3))
+        except OSError:
+            return None
+        _cache[key] = ImageTk.PhotoImage(img)
+    return _cache[key]
+
+
+def load_backdrop(path, width, height, fade_to):
+    """Blurred, darkened version of the poster that fades into `fade_to` at the bottom."""
+    found = _open(path)
+    if not found:
+        return None
+    key = ("backdrop", *found, width, height, fade_to)
+    if key not in _cache:
+        try:
+            img = ImageOps.fit(Image.open(found[0]).convert("RGB"), (width, height))
+        except OSError:
+            return None
+        img = img.filter(ImageFilter.GaussianBlur(14))
+        color = tuple(int(fade_to[i:i + 2], 16) for i in (1, 3, 5))
+        mask = Image.linear_gradient("L").resize((width, height))   # 0 at the top -> 255 at the bottom
+        mask = mask.point(lambda v: int(110 + v * 145 / 255))        # always darkened, fully faded at the bottom
+        img = Image.composite(Image.new("RGB", (width, height), color), img, mask)
+        _cache[key] = ImageTk.PhotoImage(img)
+    return _cache[key]

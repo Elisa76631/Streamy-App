@@ -208,6 +208,10 @@ def add_review(title_id, rating, text, author="viewer"):
     with connect() as conn:
         conn.execute("INSERT INTO reviews (title_id, author, rating_stars, review_text) VALUES (?, ?, ?, ?)", (title_id, author, rating, text))
 
+def delete_review(review_id):
+    with connect() as conn:
+        conn.execute("DELETE FROM reviews WHERE review_id = ?", (review_id,))
+
 def create_user(username, password):
     if len(username) < 3:
         return "Pseudo: 3 characters min."
