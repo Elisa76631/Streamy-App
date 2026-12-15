@@ -11,15 +11,16 @@ flowchart TD
     Viewer["Viewer<br/>[Person]"]
     subgraph app [Streamy Desktop Application]
         Main["main.py<br/>[Entry point]<br/><br/>Starts the app and menus"]
-        Login["login.py<br/>[Tkinter Window]<br/><br/>Authenticates the 
-viewer"]
-        Catalog["catalog.py<br/>[Tkinter Window]<br/><br/>Posters, details, 
-reviews"]
+        Login["login.py<br/>[Tkinter Window]<br/><br/>Authenticates the viewer"]
+        Catalog["catalog.py<br/>[Tkinter Window]<br/><br/>Posters, details, reviews"]
         Dialogs["dialogs.py<br/>[Tkinter Dialog]<br/><br/>Adds a new title"]
-        Models["models.py<br/>[Domain classes]<br/><br/>Title, Film, TVShow, 
-Review"]
-        DB["database.py<br/>[Persistence layer]<br/><br/>SQL queries and 
-mapping"]
+        Models["models.py<br/>[Domain classes]<br/><br/>Title, Film, TVShow, Review"]
+        DB["database.py<br/>[Persistence layer]<br/><br/>SQL queries and mapping"]
+        Posters["posters.py<br/>[Pillow module]<br/><br/>Poster images"]
+        Theme["theme.py<br/>[Style module]<br/><br/>Colors, fonts, styles"]
+        Catalog --> Posters
+        Login -.-> Theme
+        Catalog -.-> Theme
         Main --> Login
         Main --> Catalog
         Catalog --> Dialogs
@@ -35,7 +36,7 @@ mapping"]
     Catalog -- "Opens trailer" --> Player
 
     class Viewer person
-    class Main,Login,Catalog,Dialogs,Models,DB component
+    class Main,Login,Catalog,Dialogs,Models,DB,Posters,Theme component
     class SQLite,Player external
     style app fill:none,stroke:#CCC,stroke-width:2px,stroke-dasharray:5 5
 ```
@@ -49,6 +50,7 @@ classDiagram
         +int release_year
         +str genre
         +str trailer
+        +str poster
         +add_review(review)
         +average_rating() float
         +summary() str
@@ -72,6 +74,7 @@ classDiagram
         +int duration_minutes
     }
     class Review {
+        +int review_id
         +int rating
         +str text
         +str author
@@ -104,6 +107,7 @@ erDiagram
         int release_year
         int duration_minutes
         string trailer
+        string poster
     }
     SEASONS {
         int season_id PK
@@ -192,4 +196,16 @@ flowchart TD
     T -- No --> E4[Show 'already taken'] --> Fill
     T -- Yes --> Save[create_user: store SHA-256 hash]
     Save --> Back([Back to sign-in, username pre-filled])
+```
+## 7. Development Workflow (Labs 1–3 and 5)
+```mermaid
+flowchart TB
+    I[Issue in Todo] --> P[Move to In Progress]
+    P --> B[git checkout -b feature/...]
+    B --> C[Code and test locally]
+    C --> CM[git add / commit / push]
+    CM --> PR[Pull Request<br/>checklist + Closes #X]
+    PR --> M[Merge into main<br/>delete branch]
+    M --> D[Issue moves to Done]
+    M --> S[git checkout main<br/>git pull]
 ```
