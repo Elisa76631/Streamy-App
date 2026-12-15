@@ -177,3 +177,19 @@ CheckYear -- Yes --> Insert[database.add_title]
 Insert --> Refresh[Refresh catalog and select new title]
 Refresh --> End([Done])
 ```
+## 6. Account Creation Flowchart (Lab 6 Extra)
+```mermaid
+flowchart TD
+    Start([Viewer clicks Create an account]) --> Fill[Fill username, password, confirmation]
+    Fill --> Submit{Click CREATE ACCOUNT}
+    Submit --> U{Username valid?<br/>3-20 letters, digits or _}
+    U -- No --> E1[Show error] --> Fill
+    U -- Yes --> P{Password valid?<br/>6+ chars with a digit}
+    P -- No --> E2[Show error] --> Fill
+    P -- Yes --> C{Passwords match?}
+    C -- No --> E3[Show error] --> Fill
+    C -- Yes --> T{Username free?}
+    T -- No --> E4[Show 'already taken'] --> Fill
+    T -- Yes --> Save[create_user: store SHA-256 hash]
+    Save --> Back([Back to sign-in, username pre-filled])
+```
